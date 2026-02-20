@@ -16,6 +16,8 @@ library(readxl)
 library(yaml)
 library(ollamar)
 
+options(shiny.maxRequestSize=50*1024^2)
+
 source(system.file("app/config_helpers.R", package = "AIDE"))
 
 # Load configuration from the parent directory
@@ -687,7 +689,10 @@ ui <- dashboardPage(title= "AI-Assisted Data Extraction",
                              div(
                                uiOutput("fileStatus")
                              )
-                         )
+                         ),
+                            div(
+                            numericInput("strpPg", "Start Page", 1, width='25%')
+                            )
                        )
                 ),
                 
@@ -978,7 +983,7 @@ server <- function(input, output, session) {
         hr()
       )
     })
-    
+    prompts_ui <- c(div(class="coding-buttons", actionButton(inputId="recordAll", label="Record All", class="btn-primary"), prompts_ui))
     do.call(tagList, prompts_ui)
   })
   
@@ -1170,7 +1175,7 @@ server <- function(input, output, session) {
   })
   
   #### Gemini calls ----
-  analyze_with_gemini <- function(pdf_path, prompts, config, progress_callback = NULL) {
+  analyze_with_gemini <- function(pdf_path, prompts, config, progress_callback = NULL, npages) {
     # Basic validation
     if (is.null(pdf_path) || !file.exists(pdf_path)) {
       stop("PDF path is invalid or file does not exist")
@@ -1193,7 +1198,7 @@ server <- function(input, output, session) {
     # Correct the URL by prepending "models/" to the model name
     url <- sprintf("%s/models/%s:generateContent", base_url, model)
     # Read the PDF file as base64 encoded data
-    pdf_bytes <- readBin(pdf_path, "raw", n = file.info(pdf_path)$size)
+    pdf_bytes <- strip_pdf(pdf_path, input$strpPg, npages)
     pdf_base64 <- base64enc::base64encode(pdf_bytes)
     # Construct payload for PDF input
     payload <- list(
@@ -1567,7 +1572,7 @@ PROMPTS:
             if (page_text == "N/A") {
               "N/A"
             } else {
-              as.numeric(page_text)
+              as.numeric(page_text) + (input$strpPg-1)
             }
           } else {
             "N/A"
