@@ -1713,6 +1713,15 @@ PROMPTS:
             showNotification(paste("Error recording response:", e$message), type = "error")
           })
         })
+
+        observeEvent(input$recordAll, {
+    for(i in seq_along(rv$prompts)){
+      current_path <- original_file_path()
+      req(current_path)
+      req(current_row())
+      recordResponse(current_path, i)
+    }
+  })
         
         # Add observer for text input changes
         observeEvent(input[[paste0("response_", local_i)]], {
